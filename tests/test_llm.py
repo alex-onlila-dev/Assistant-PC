@@ -1,6 +1,8 @@
 """Les trois cerveaux : choix automatique, traduction de l'historique, lecture des réponses."""
 import json
 
+import pytest
+
 import jarvis.tools  # noqa: F401  (enregistre les outils)
 from jarvis.core import llm as llm_mod
 from jarvis.core.agent import Agent
@@ -53,6 +55,27 @@ def test_create_llm_builds_each_provider(config, monkeypatch):
     config["llm"]["openai"]["model"] = ""
     assert not create_llm(config).ensure_running()  # pas de modèle : on explique quoi faire au lieu de planter
     assert "modèle" in create_llm(config).setup_hint
+
+
+def test_openai_rejects_api_key_over_cleartext_for_remote_host(monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("aucune requête HTTP ne doit partir")
+
+    monkeypatch.setattr("jarvis.core.llm.openai_compat.httpx.stream", forbidden)
+    client = OpenAICompatClient("http://api.example.com/v1", api_key="sk-secret", model="m")
+    assert not client.ensure_running()
+    assert "HTTPS" in client.setup_hint
+    with pytest.raises(LLMError, match="HTTPS"):
+        client.chat([{"role": "user", "content": "x"}])
+
+
+def test_openai_allows_cleartext_without_remote_api_key():
+    assert OpenAICompatClient(
+        "http://localhost:1234/v1", api_key="sk-local", model="m"
+    ).ensure_running()
+    assert OpenAICompatClient("http://[::1]:1234/v1", api_key="sk-local", model="m").ensure_running()
+    assert OpenAICompatClient("http://192.168.1.5:1234/v1", model="m").ensure_running()
+    assert OpenAICompatClient("https://api.example.com/v1", api_key="sk-secret", model="m").ensure_running()
 
 
 def test_claude_without_key_explains_what_to_do(config, monkeypatch):

@@ -2,6 +2,7 @@
 ou un serveur local comme LM Studio. Il suffit de son adresse, d'une clé API et du nom du modèle.
 """
 import json
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -35,12 +36,19 @@ class OpenAICompatClient(LLMClient):
 
     @property
     def setup_hint(self) -> str:
+        warning = _cleartext_key_warning(self.base_url, self.api_key)
+        if warning:
+            return warning
         if not self.base_url:
             return "Indique l'adresse du service dans Paramètres > Cerveau."
         return "Indique le nom du modèle à utiliser dans Paramètres > Cerveau."
 
     def ensure_running(self) -> bool:
-        return bool(self.base_url and self.model)
+        return bool(
+            self.base_url
+            and self.model
+            and not _cleartext_key_warning(self.base_url, self.api_key)
+        )
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None, model: str | None = None,
              on_delta: Delta | None = None, options: dict | None = None) -> dict:
@@ -65,6 +73,18 @@ class OpenAICompatClient(LLMClient):
             raise LLMError(f"Impossible de joindre {self.base_url} : {e}") from e
         except json.JSONDecodeError as e:
             raise LLMError(f"Réponse illisible du service : {e}") from e
+
+
+def _cleartext_key_warning(base_url: str, api_key: str) -> str | None:
+    if not api_key:
+        return None
+    parts = urlsplit(base_url)
+    if parts.scheme != "http" or parts.hostname in {"localhost", "127.0.0.1", "::1"}:
+        return None
+    return (
+        "Utilise HTTPS pour un service distant avec une clé API, "
+        "ou laisse la clé vide pour un serveur local HTTP."
+    )
 
 
 def _error_text(r: httpx.Response) -> str:
