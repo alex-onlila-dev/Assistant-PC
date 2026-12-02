@@ -50,17 +50,25 @@ def _line_snippet(line: str, start: int, limit: int) -> str:
     return f"{'…' if begin else ''}{snippet}{'…' if end < len(text) else ''}"
 
 
+def _decode_bytes(data: bytes) -> str:
+    for enc in ("utf-8", "utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", errors="replace")
+
+
 def _search_text_file(p: Path, pattern: re.Pattern[str], snippet_chars: int) -> tuple[int, list[dict]]:
     count = 0
     snippets = []
-    with open(p, encoding="utf-8", errors="ignore") as f:
-        for number, line in enumerate(f, 1):
-            match = pattern.search(line)
-            if match is None:
-                continue
-            count += 1
-            if len(snippets) < 3:
-                snippets.append({"ligne": number, "extrait": _line_snippet(line, match.start(), snippet_chars)})
+    for number, line in enumerate(_decode_bytes(p.read_bytes()).splitlines(), 1):
+        match = pattern.search(line)
+        if match is None:
+            continue
+        count += 1
+        if len(snippets) < 3:
+            snippets.append({"ligne": number, "extrait": _line_snippet(line, match.start(), snippet_chars)})
     return count, snippets
 
 

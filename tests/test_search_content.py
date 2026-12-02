@@ -16,6 +16,16 @@ def test_finds_lines_case_insensitively(tmp_path, config):
     assert "Facture" in entry["extraits"][0]["extrait"]
 
 
+def test_searches_cp1252_file(tmp_path, config):
+    note = tmp_path / "note.txt"
+    note.write_bytes("café crème".encode("cp1252"))
+
+    result = search_content("café", root=str(tmp_path))
+
+    assert result["nombre"] == 1
+    assert "café" in result["resultats"][0]["extraits"][0]["extrait"]
+
+
 def test_case_sensitive_search(tmp_path, config):
     note = tmp_path / "notes.txt"
     note.write_text("Facture\nfacture\n", encoding="utf-8")
