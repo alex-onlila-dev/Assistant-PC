@@ -89,4 +89,7 @@ analysis:
 search:
   max_results: 50
   timeout_seconds: 20
+  content_max_results: 20     # fichiers max renvoyés pour une recherche dans le contenu
+  content_max_file_mb: 2      # taille max d'un fichier analysé
+  content_snippet_chars: 240  # longueur max d'un extrait de ligne
   skip_dirs: [".git", "node_modules", "__pycache__", ".venv", "venv", "AppData", "Library", ".cache", "$Recycle.Bin"]
