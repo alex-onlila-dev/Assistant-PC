@@ -27,7 +27,8 @@ def _is_text(p: Path) -> bool:
 def _read_text(p: Path, max_chars: int) -> str:
     for enc in ("utf-8", "utf-8-sig", "cp1252", "latin-1"):
         try:
-            text = p.read_text(encoding=enc)
+            with open(p, encoding=enc) as f:
+                text = f.read(max_chars + 1)
             break
         except UnicodeDecodeError:
             continue
