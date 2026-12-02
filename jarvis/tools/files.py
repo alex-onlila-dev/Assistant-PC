@@ -5,6 +5,7 @@ Lecture  : sans confirmation.
 """
 import fnmatch
 import os
+import re
 import shutil
 import time
 from datetime import datetime
@@ -31,6 +32,35 @@ def _read_text(p: Path, max_chars: int) -> str:
         except UnicodeDecodeError:
             continue
     return text if len(text) <= max_chars else text[:max_chars] + "\n… [tronqué]"
+
+
+def _normalized_extensions(extensions: list[str] | None) -> set[str]:
+    return {e.lower() if e.startswith(".") else f".{e.lower()}" for e in (extensions or [])}
+
+
+def _line_snippet(line: str, start: int, limit: int) -> str:
+    text = line.rstrip("\r\n")
+    if len(text) <= limit:
+        return text.strip()
+    begin = max(0, start - limit // 3)
+    end = min(len(text), begin + limit)
+    begin = max(0, end - limit)
+    snippet = text[begin:end].strip()
+    return f"{'…' if begin else ''}{snippet}{'…' if end < len(text) else ''}"
+
+
+def _search_text_file(p: Path, pattern: re.Pattern[str], snippet_chars: int) -> tuple[int, list[dict]]:
+    count = 0
+    snippets = []
+    with open(p, encoding="utf-8", errors="ignore") as f:
+        for number, line in enumerate(f, 1):
+            match = pattern.search(line)
+            if match is None:
+                continue
+            count += 1
+            if len(snippets) < 3:
+                snippets.append({"ligne": number, "extrait": _line_snippet(line, match.start(), snippet_chars)})
+    return count, snippets
 
 
 # ---------------------------------------------------------------- LECTURE
@@ -85,7 +115,7 @@ def search_files(query: str, root: str = "~", extensions: list[str] | None = Non
     skip = set(s.get("skip_dirs", []))
     max_results = s.get("max_results", 50)
     deadline = time.monotonic() + s.get("timeout_seconds", 20)
-    exts = {e.lower() if e.startswith(".") else f".{e.lower()}" for e in (extensions or [])}
+    exts = _normalized_extensions(extensions)
     q = query.lower()
     is_glob = any(c in q for c in "*?[")
     results, timed_out = [], False
@@ -105,6 +135,57 @@ def search_files(query: str, root: str = "~", extensions: list[str] | None = Non
                     return {"resultats": results, "nombre": len(results), "limite_atteinte": True}
         dirnames[:] = [d for d in dirnames if d not in skip and not d.startswith(".")]
     return {"resultats": results, "nombre": len(results), "temps_depasse": timed_out}
+
+
+@registry.register(
+    "search_content",
+    "Cherche un texte dans le contenu des fichiers (code, txt, md, json, csv…). "
+    "Donne les fichiers, les numéros de ligne et un extrait. Pour trouver des fichiers par leur nom, "
+    "utilise search_files.",
+    {"query": param("string", "Texte à chercher dans le contenu des fichiers"),
+     "root": param("string", "Dossier de départ (défaut : dossier personnel)"),
+     "extensions": param("array", "Extensions à garder, ex: ['.pdf', '.py']", items={"type": "string"}),
+     "case_sensitive": param("boolean", "Respecter la casse (défaut : non)")},
+    ["query"])
+def search_content(query: str, root: str = "~", extensions: list[str] | None = None,
+                   case_sensitive: bool = False) -> dict:
+    if not query.strip():
+        raise ValueError("Texte à chercher vide.")
+    s = ctx.cfg.get("search", {})
+    skip = set(s.get("skip_dirs", []))
+    max_results = s.get("content_max_results", 20)
+    max_file_bytes = int(s.get("content_max_file_mb", 2) * 1024 * 1024)
+    snippet_chars = s.get("content_snippet_chars", 240)
+    deadline = time.monotonic() + s.get("timeout_seconds", 20)
+    exts = _normalized_extensions(extensions)
+    pattern = re.compile(re.escape(query), 0 if case_sensitive else re.IGNORECASE)
+    results, timed_out, scanned = [], False, 0
+
+    for dirpath, dirnames, filenames in os.walk(resolve(root)):
+        if time.monotonic() > deadline:
+            timed_out = True
+            break
+        dirnames[:] = [d for d in dirnames if d not in skip and not d.startswith(".")]
+        for name in filenames:
+            p = Path(dirpath) / name
+            if exts and p.suffix.lower() not in exts:
+                continue
+            try:
+                if p.stat().st_size > max_file_bytes or not _is_text(p):
+                    continue
+            except OSError:
+                continue
+            scanned += 1
+            try:
+                count, snippets = _search_text_file(p, pattern, snippet_chars)
+            except OSError:
+                continue
+            if count:
+                results.append({"fichier": str(p), "occurrences": count, "extraits": snippets})
+                if len(results) >= max_results:
+                    return {"resultats": results, "nombre": len(results), "fichiers_analyses": scanned,
+                            "limite_atteinte": True}
+    return {"resultats": results, "nombre": len(results), "fichiers_analyses": scanned, "temps_depasse": timed_out}
 
 
 @registry.register(

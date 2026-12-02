@@ -80,7 +80,8 @@ registry = ToolRegistry()
 # Ce que Jarvis annonce pendant qu'un outil travaille (bulle vocale, fenêtre de discussion)
 TOOL_LABELS = {
     "read_file": "Je lis le fichier…", "list_directory": "Je regarde le dossier…",
-    "search_files": "Je cherche tes fichiers…", "file_info": "Je regarde le fichier…",
+    "search_files": "Je cherche tes fichiers…", "search_content": "Je cherche dans tes fichiers…",
+    "file_info": "Je regarde le fichier…",
     "analyze_file": "J'analyse le fichier…", "review_project": "J'étudie le projet…",
     "system_info": "Je vérifie l'ordinateur…", "list_applications": "Je regarde tes applications…",
     "set_alarm": "Je règle l'alarme…", "set_timer": "Je lance le minuteur…",

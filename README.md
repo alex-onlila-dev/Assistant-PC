@@ -51,7 +51,8 @@ jarvis-assistant/
 │   │   ├── alarms.py        alarmes et minuteurs gérés par Jarvis
 │   │   └── context.py       contexte partagé par les outils
 │   ├── tools/               ce que Jarvis sait faire
-│   │   ├── files.py         lire, lister, chercher, créer, modifier, déplacer, copier, supprimer, ouvrir
+│   │   ├── files.py         lire, lister, chercher (nom ou contenu), créer, modifier, déplacer, copier,
+│   │   │                    supprimer, ouvrir
 │   │   ├── analysis.py      analyser n'importe quel fichier
 │   │   ├── system.py        applications, paramètres, web, état de la machine
 │   │   ├── alarms.py        alarmes, minuteurs
@@ -239,6 +240,7 @@ voice:
 
 Exemples :
 - « Lis-moi le fichier notes.txt sur le bureau »
+- « Cherche dans mes notes et mon code où il est question de facture »
 - « Cherche tous mes PDF qui parlent de facture »
 - « Analyse la vidéo reunion.mp4 dans Téléchargements et fais-moi un résumé »
 - « Donne-moi ton avis sur le projet dans Documents/WortisERP »
@@ -269,5 +271,5 @@ def nom_outil(x: str) -> str:
 - Contrôle fin des applications (cliquer, taper) : `pywinauto` (Windows), AppleScript (macOS), `xdotool` (Linux).
 - Volume, luminosité, Wi-Fi on/off par adaptateur OS.
 - Mémoire à long terme (préférences, faits importants) dans SQLite.
-- Recherche dans le contenu des fichiers (index plein texte).
+- Index plein texte pour chercher dans de très gros volumes (la recherche actuelle lit les fichiers à la demande).
 - Exécutables autonomes avec PyInstaller, un par OS.
